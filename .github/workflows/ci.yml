@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build and Test Solar Calculator
+    name: Build, Test and Kubernetes
     runs-on: ubuntu-latest
 
     steps:
@@ -34,3 +34,32 @@ jobs:
 
       - name: Run Docker integration tests
         run: bash ./test.sh solar:1.0
+
+      - name: Create Kubernetes cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: solar-ci
+
+      - name: Load Docker image into Kubernetes
+        run: kind load docker-image solar:1.0 --name solar-ci
+
+      - name: Deploy Solar Kubernetes Job
+        run: kubectl apply -f Job.yaml
+
+      - name: Wait for Solar Job
+        run: kubectl wait --for=condition=complete job/solar-calculation-job --timeout=90s
+
+      - name: Verify Solar Job output
+        run: |
+          kubectl logs job/solar-calculation-job
+          kubectl logs job/solar-calculation-job | grep -q '"ok": true'
+
+      - name: Deploy parallel Kubernetes Job
+        run: kubectl apply -f Job-multiple.yaml
+
+      - name: Wait for parallel Job
+        run: kubectl wait --for=condition=complete job/solar-parallel-job --timeout=90s
+
+      - name: Validate CronJob configuration
+        run: kubectl apply --dry-run=server -f CronJob.yaml
+
