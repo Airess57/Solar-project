@@ -1,0 +1,40 @@
+
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: solar-invalid-job
+  labels:
+    app: solar-calculator
+
+spec:
+  backoffLimit: 0
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+
+      containers:
+        - name: solar-application
+          image: solar:1.0
+          imagePullPolicy: IfNotPresent
+
+          args:
+            - "12"
+            - "6000"
+            - "4.5"
+            - "85"
+            - "15"
+            - "70"
+            - "0.30"
+            - "0"
+            - "8000"
+            - "0"
+            - "50"
+            - "20"
+            - "0.5"
+            - "2"

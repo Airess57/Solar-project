@@ -288,7 +288,30 @@ static void print_json_results(const SolarInputs *inputs, const SolarResults *re
         printf("  \"payback_years\": null,\n");
     }
     printf("  \"analysis_period_years\": %d,\n", inputs->analysis_years);
-    printf("  \"cumulative_net_result_eur\": %.6f\n", results->cumulative_net_result_eur);
+   
+printf("  \"cumulative_net_result_eur\": %.6f,\n",
+    results->cumulative_net_result_eur);
+
+const char *financial_status;
+const char *financial_warning;
+
+if (results->cumulative_net_result_eur < 0.0) {
+    financial_status = "loss";
+    financial_warning =
+        "This investment is projected to result in a financial loss.";
+} else if (!results->payback_reached) {
+    financial_status = "no_payback";
+    financial_warning =
+        "The investment is not expected to pay back within the selected period.";
+} else {
+    financial_status = "positive";
+    financial_warning =
+        "The investment is projected to recover its initial cost within the selected period.";
+}
+
+printf("  \"financial_status\": \"%s\",\n", financial_status);
+printf("  \"financial_warning\": \"%s\"\n", financial_warning);
+
     printf("}\n");
 }
 
