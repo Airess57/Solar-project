@@ -1,0 +1,36 @@
+
+name: Solar Project CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test Solar Calculator
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile C unit tests
+        run: |
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror \
+            test_solar.c -lm -o test_solar
+
+      - name: Run C unit tests
+        run: ./test_solar
+
+      - name: Build Docker image
+        run: docker build -t solar:1.0 .
+
+      - name: Run Docker integration tests
+        run: bash ./test.sh solar:1.0
