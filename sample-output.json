@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "installed_capacity_kwp": 4.800000,
+  "daily_production_kwh": 18.360000,
+  "annual_production_kwh": 6701.400000,
+  "annual_household_demand_kwh": 5475.000000,
+  "year1_solar_used_kwh": 4690.980000,
+  "year1_surplus_kwh": 2010.420000,
+  "year1_grid_import_kwh": 784.020000,
+  "year1_energy_coverage_pct": 85.680000,
+  "year1_electricity_savings_eur": 1407.294000,
+  "year1_export_revenue_eur": 0.000000,
+  "year1_maintenance_cost_eur": 50.000000,
+  "year1_net_benefit_eur": 1357.294000,
+  "initial_net_investment_eur": 8000.000000,
+  "payback_reached": true,
+  "payback_years": 5.682925,
+  "analysis_period_years": 20,
+  "cumulative_net_result_eur": 23509.774733
+}
