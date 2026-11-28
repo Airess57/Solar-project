@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar Energy Analyzer</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: #f1f5f9;
+}
+main { max-width: 1000px; margin: 40px auto; padding: 20px; }
+h1 { font-size: 32px; }
+.subtitle { color: #94a3b8; }
+form, .results {
+  background: #1e293b;
+  padding: 24px;
+  border-radius: 14px;
+  margin-top: 24px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+label { display: block; color: #cbd5e1; font-size: 14px; }
+input {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: white;
+}
+button {
+  margin-top: 22px;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 8px;
+  background: #22c55e;
+  color: #052e16;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: wait; }
+.results { display: none; }
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.metric {
+  background: #0f172a;
+  padding: 16px;
+  border-radius: 9px;
+}
+.metric span { color: #94a3b8; font-size: 13px; }
+.metric h3 { margin-bottom: 0; overflow-wrap: anywhere; }
+#error { color: #f87171; margin-top: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>☀️ Solar Energy Analyzer</h1>
+  <p class="subtitle">Calculate solar production, energy savings and investment payback.</p>
+
+  <form id="solarForm">
+    <h2>System configuration</h2>
+    <div class="fields">
+      <label>Panel count
+        <input name="panel_count" type="number" value="12" min="1" required>
+      </label>
+      <label>Panel power (W)
+        <input name="panel_power_w" type="number" value="400" step="any" required>
+      </label>
+      <label>Peak sun hours
+        <input name="peak_sun_hours" type="number" value="4.5" step="any" required>
+      </label>
+      <label>Performance ratio (%)
+        <input name="performance_ratio_pct" type="number" value="85" step="any" required>
+      </label>
+      <label>Daily household demand (kWh)
+        <input name="daily_household_demand_kwh" type="number" value="15" step="any" required>
+      </label>
+      <label>Self consumption (%)
+        <input name="self_consumption_pct" type="number" value="70" step="any" required>
+      </label>
+    </div>
+
+    <h2>Financial configuration</h2>
+    <div class="fields">
+      <label>Electricity price (€ / kWh)
+        <input name="electricity_price" type="number" value="0.30" step="any" required>
+      </label>
+      <label>Export tariff (€ / kWh)
+        <input name="export_tariff" type="number" value="0" step="any" required>
+      </label>
+      <label>Installation cost (€)
+        <input name="installation_cost" type="number" value="8000" step="any" required>
+      </label>
+      <label>Subsidy (€)
+        <input name="subsidy" type="number" value="0" step="any" required>
+      </label>
+      <label>Annual maintenance (€)
+        <input name="annual_maintenance" type="number" value="50" step="any" required>
+      </label>
+      <label>Analysis years
+        <input name="analysis_years" type="number" value="20" min="1" max="50" required>
+      </label>
+      <label>Annual degradation (%)
+        <input name="annual_degradation_pct" type="number" value="0.5" step="any" required>
+      </label>
+      <label>Annual electricity price increase (%)
+        <input name="annual_price_increase_pct" type="number" value="2" step="any" required>
+      </label>
+    </div>
+
+    <button id="calculateButton" type="submit">Calculate Solar Potential</button>
+    <p id="error"></p>
+  </form>
+
+  <section class="results" id="results">
+    <h2>Calculation results</h2>
+    <div class="result-grid" id="resultGrid"></div>
+  </section>
+</main>
+
+<script>
+const form = document.getElementById("solarForm");
+const button = document.getElementById("calculateButton");
+
+const labels = {
+  installed_capacity_kwp: "Installed capacity (kWp)",
+  daily_production_kwh: "Daily production (kWh)",
+  annual_production_kwh: "Annual production (kWh)",
+  year1_energy_coverage_pct: "Energy coverage (%)",
+  year1_electricity_savings_eur: "Electricity savings (€)",
+  year1_net_benefit_eur: "First-year net benefit (€)",
+  initial_net_investment_eur: "Net investment (€)",
+  payback_years: "Payback period (years)",
+  cumulative_net_result_eur: "Cumulative net result (€)"
+};
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  document.getElementById("error").textContent = "";
+  button.disabled = true;
+  button.textContent = "Calculating...";
+
+  try {
+    const data = Object.fromEntries(new FormData(form));
+    for (const key in data) data[key] = Number(data[key]);
+
+    const response = await fetch("/api/calculate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || "Calculation failed.");
+    }
+
+    const grid = document.getElementById("resultGrid");
+    grid.innerHTML = "";
+
+    for (const [key, label] of Object.entries(labels)) {
+      const value = result[key];
+      const display = value === null
+        ? "Not reached"
+        : Number(value).toFixed(2);
+
+      const card = document.createElement("div");
+      card.className = "metric";
+
+      const title = document.createElement("span");
+      title.textContent = label;
+
+      const number = document.createElement("h3");
+      number.textContent = display;
+
+      card.append(title, number);
+      grid.appendChild(card);
+    }
+
+    document.getElementById("results").style.display = "block";
+
+  } catch (error) {
+    document.getElementById("error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Calculate Solar Potential";
+  }
+});
+</script>
+</body>
+</html>
