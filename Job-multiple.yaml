@@ -1,0 +1,54 @@
+
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: solar-parallel-job
+  labels:
+    app: solar-calculator
+
+spec:
+  completions: 2
+  parallelism: 2
+  backoffLimit: 0
+
+  template:
+    metadata:
+      labels:
+        app: solar-calculator
+
+    spec:
+      restartPolicy: Never
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+
+      containers:
+        - name: solar-application
+          image: solar:1.0
+          imagePullPolicy: IfNotPresent
+
+          args:
+            - "12"
+            - "400"
+            - "4.5"
+            - "85"
+            - "15"
+            - "70"
+            - "0.30"
+            - "0"
+            - "8000"
+            - "0"
+            - "50"
+            - "20"
+            - "0.5"
+            - "2"
+
+          resources:
+            requests:
+              memory: "16Mi"
+              cpu: "50m"
+            limits:
+              memory: "64Mi"
+              cpu: "250m"
