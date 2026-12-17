@@ -1,0 +1,48 @@
+name: CI Website
+
+on:
+  push:
+    branches: [main, broken]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  website-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the calculator image used by server.py
+        run: docker build -t solar:1.0 .
+
+      - name: Start the server and test the website
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u server.py > server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..10}; do
+            if curl -fs --max-time 3 http://127.0.0.1:8000/ -o /dev/null; then
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null || [[ "$attempt" == 10 ]]; then
+              cat server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          bash ./test-web.sh 2>&1 | tee test-web-results.txt
+
+      - name: Upload website test results and server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-test-results
+          path: |
+            test-web-results.txt
+            server.log
