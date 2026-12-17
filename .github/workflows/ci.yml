@@ -1,65 +1,143 @@
-
 name: Solar Project CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main, broken]
   pull_request:
-    branches:
-      - main
 
 permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: error
+
   build-and-test:
-    name: Build, Test and Kubernetes
+    needs: lint
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Compile C unit tests
+      - name: Compile and run C unit tests
+        shell: bash
         run: |
-          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror \
-            test_solar.c -lm -o test_solar
-
-      - name: Run C unit tests
-        run: ./test_solar
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror test_solar.c -lm -o test_solar
+          ./test_solar | tee unit-test-results.txt
 
       - name: Build Docker image
         run: docker build -t solar:1.0 .
 
       - name: Run Docker integration tests
-        run: bash ./test.sh solar:1.0
+        shell: bash
+        run: bash ./test.sh solar:1.0 | tee test-results.txt
+
+      - name: Save Docker image
+        run: docker save solar:1.0 -o solar-image.tar
+
+      - name: Upload build output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: |
+            unit-test-results.txt
+            test-results.txt
+            solar-image.tar
+
+  kubernetes-test:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
 
       - name: Create Kubernetes cluster
         uses: helm/kind-action@v1.12.0
         with:
           cluster_name: solar-ci
 
-      - name: Load Docker image into Kubernetes
-        run: kind load docker-image solar:1.0 --name solar-ci
-
-      - name: Deploy Solar Kubernetes Job
-        run: kubectl apply -f Job.yaml
-
-      - name: Wait for Solar Job
-        run: kubectl wait --for=condition=complete job/solar-calculation-job --timeout=90s
-
-      - name: Verify Solar Job output
+      - name: Load Docker image
         run: |
-          kubectl logs job/solar-calculation-job
-          kubectl logs job/solar-calculation-job | grep -q '"ok": true'
+          docker load -i solar-image.tar
+          kind load docker-image solar:1.0 --name solar-ci
 
-      - name: Deploy parallel Kubernetes Job
-        run: kubectl apply -f Job-multiple.yaml
+      - name: Test successful Job
+        shell: bash
+        run: |
+          kubectl apply -f Job.yaml
+          kubectl wait --for=condition=complete job/solar-calculation-job --timeout=90s
+          kubectl logs job/solar-calculation-job | tee job-results.txt
+          grep -q '"ok": true' job-results.txt
 
-      - name: Wait for parallel Job
-        run: kubectl wait --for=condition=complete job/solar-parallel-job --timeout=90s
+      - name: Test invalid Job
+        shell: bash
+        run: |
+          kubectl apply -f Job-bad.yaml
+          kubectl wait --for=condition=failed job/solar-invalid-job --timeout=90s
+          kubectl logs job/solar-invalid-job | tee bad-job-results.txt
+          grep -Fq 'Panel power must be greater than 0 and no more than 5000 watts.' bad-job-results.txt
 
-      - name: Validate CronJob configuration
-        run: kubectl apply --dry-run=server -f CronJob.yaml
+      - name: Test parallel Job
+        run: |
+          kubectl apply -f Job-multiple.yaml
+          kubectl wait --for=condition=complete job/solar-parallel-job --timeout=90s
 
+      - name: Test CronJob
+        shell: bash
+        run: |
+          kubectl apply -f CronJob.yaml
+          kubectl get cronjob solar-scheduled-calculation
+          kubectl create job --from=cronjob/solar-scheduled-calculation solar-cron-ci
+          kubectl wait --for=condition=complete job/solar-cron-ci --timeout=90s
+          kubectl logs job/solar-cron-ci | tee cron-results.txt
+          grep -q '"ok": true' cron-results.txt
+
+      - name: Upload Kubernetes logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes-results
+          path: |
+            job-results.txt
+            bad-job-results.txt
+            cron-results.txt
+
+  publish:
+    needs: [build-and-test, kubernetes-test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish tested Docker image
+        shell: bash
+        run: |
+          docker load -i solar-image.tar
+          for tag in 1.0 latest "$GITHUB_SHA"; do
+            docker tag solar:1.0 "ghcr.io/airess57/solar-project:$tag"
+            docker push "ghcr.io/airess57/solar-project:$tag"
+          done
