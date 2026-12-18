@@ -36,7 +36,9 @@ jobs:
 
       - name: Run Docker integration tests
         shell: bash
-        run: bash ./test.sh solar:1.0 | tee test-results.txt
+        run: |
+          command -v jq >/dev/null || (sudo apt-get update && sudo apt-get install -y jq)
+          bash ./test.sh solar:1.0 | tee test-results.txt
 
       - name: Save Docker image
         run: docker save solar:1.0 -o solar-image.tar
