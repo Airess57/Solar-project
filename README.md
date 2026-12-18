@@ -1,121 +1,238 @@
-# Solar Energy Potential & Savings Analyzer
 
-**Stage 1: C calculation engine**
+# Solar Energy Analyzer
 
-This repository starter contains the first implementation stage of the course project. It is not the complete Docker/Kubernetes/web application yet.
+A course project for Software Development and Operation at Constructor University.
 
-## What the C program calculates
+## About
 
-The program estimates:
+This application estimates solar energy production, electricity savings and investment payback. It also shows whether the investment results in a profit or a loss.
 
-- installed solar capacity (kWp)
-- daily and annual solar electricity production
-- annual household electricity demand
-- solar electricity used directly by the household
-- surplus solar electricity and remaining grid demand
-- household energy coverage
-- first-year electricity savings and export revenue
-- annual net benefit after maintenance
-- investment payback period over a selected number of years
-- cumulative financial result over the analysis period
+The calculations are written in C, and the website uses Python, HTML, CSS and JavaScript.
 
-The program uses values entered by the user. It does not retrieve live weather, electricity prices or equipment specifications.
+## Architecture
+[![Architecture diagram of airess57/solar-project](https://gitdiagram.com/airess57/solar-project/diagram.png)](https://gitdiagram.com/airess57/solar-project?utm_source=readme&utm_medium=picture)
 
-## Files in this stage
+The browser sends input values to the Python server. The server runs the C calculator in Docker and sends the JSON results back to the website.
 
-- `solar_calculator.c` — calculation engine and command-line interface
-- `test_solar.c` — C unit tests for the calculation functions
+## Requirements
 
-## Build the calculator
+- Git and Docker Desktop
+- Python 3
+- GCC and Make (for local compilation)
+- kubectl and Minikube or kind
+- Bash, curl and jq
 
-With GCC installed, run:
+Clone the repository:
 
 ```bash
-gcc -std=c11 -Wall -Wextra -Wpedantic -Werror solar_calculator.c -lm -o solar_calculator
+git clone https://github.com/Airess57/Solar-project.git
+cd Solar-project
 ```
 
-On Windows with MinGW GCC, use this command in PowerShell or the VS Code terminal:
+## Level 1 - C Calculator
 
-```powershell
-gcc -std=c11 -Wall -Wextra -Wpedantic -Werror solar_calculator.c -lm -o solar_calculator.exe
-```
+The calculator uses 14 input parameters, including panel count, sunlight hours, electricity price, installation cost and analysis period.
 
-## Run the example
-
-The calculator expects 14 arguments in this exact order:
-
-1. `panels`
-2. `panel_watts`
-3. `sun_hours`
-4. `performance_pct`
-5. `daily_demand_kwh`
-6. `self_consumption_pct`
-7. `electricity_price_eur_per_kwh`
-8. `export_tariff_eur_per_kwh`
-9. `installation_cost_eur`
-10. `subsidy_eur`
-11. `annual_maintenance_eur`
-12. `analysis_years`
-13. `annual_degradation_pct`
-14. `annual_price_increase_pct`
-
-Example:
+Build and run:
 
 ```bash
+make
 ./solar_calculator 12 400 4.5 85 15 70 0.30 0 8000 0 50 20 0.5 2
 ```
 
-The program prints one JSON object. Later, the Python server can pass these same arguments to `docker run` and parse the JSON response.
+Example results:
 
-Windows PowerShell example:
+| Result | Value |
+|---|---:|
+| Installed capacity | 4.8 kWp |
+| Annual production | 6701.4 kWh |
+| Energy coverage | 85.68% |
+| Payback | 5.68 years |
+| Net result after 20 years | €23509.77 |
 
-```powershell
-.\solar_calculator.exe 12 400 4.5 85 15 70 0.30 0 8000 0 50 20 0.5 2
-```
+Solar panel degradation and electricity price increase are examples of exponential decay and growth. The payback works like a refund calculation, where the annual benefit gradually covers the initial investment.
 
-## Run the C unit tests
-
-Compile the test program:
-
-```bash
-gcc -std=c11 -Wall -Wextra -Wpedantic -Werror test_solar.c -lm -o test_solar
-```
-
-Run it:
+Run unit tests:
 
 ```bash
-./test_solar
+make test
 ```
 
-Windows PowerShell build and run:
+The Makefile handles compilation, unit testing and cleaning build files.
 
-```powershell
-gcc -std=c11 -Wall -Wextra -Wpedantic -Werror test_solar.c -lm -o test_solar.exe
-.\test_solar.exe
+## Level 2 - Docker
+
+The Dockerfile compiles the C program and copies the binary into a minimal runtime image.
+
+Build and run:
+
+```bash
+docker build -t solar:1.0 .
+docker run --rm solar:1.0 12 400 4.5 85 15 70 0.30 0 8000 0 50 20 0.5 2
 ```
 
-The tests cover normal calculations, edge cases, input validation and financial projection logic.
+Run the integration tests:
 
-## Calculation assumptions
+```bash
+bash ./test.sh solar:1.0
+```
 
-- One year is treated as 365 days.
-- Peak sun hours are a user-provided daily average.
-- The performance ratio represents combined system losses.
-- The self-consumption percentage is the assumed share of solar production used directly, capped at household demand.
-- Household demand is treated as constant throughout the projection.
-- Solar production decreases annually according to the degradation percentage.
-- The electricity purchase price increases annually according to the user-provided percentage.
-- The export tariff and annual maintenance cost remain constant.
-- The payback period is estimated by linear interpolation within the year in which cumulative cash flow becomes non-negative.
-- If payback is not reached during the selected period, the JSON output reports `payback_reached: false` and `payback_years: null`.
+The tests use jq to check JSON values, invalid inputs, financial loss and payback.
 
-These are simplified educational assumptions, not a professional engineering or financial forecast.
+## Level 3 - Kubernetes
 
-## Next implementation stages
+Start Minikube and load the Docker image:
 
-1. Align the file layout and build process with the professor's reference repository.
-2. Add Dockerfile and container-based Bash tests.
-3. Add Kubernetes Job and CronJob manifests.
-4. Add GitHub Actions workflows.
-5. Add the Python server and HTML interface.
-6. Expand the README with the complete architecture, execution steps and explanations.
+```bash
+minikube start --driver=docker
+minikube image load solar:1.0
+kubectl get nodes
+```
+
+| File | Purpose |
+|---|---|
+| Job.yaml | Runs one calculation |
+| Job-bad.yaml | Tests invalid input |
+| Job-multiple.yaml | Runs two calculations in parallel |
+| CronJob.yaml | Runs a calculation every 5 minutes |
+| metrics-patch.json | Fixes local metrics-server certificate issues |
+
+Run the Jobs:
+
+```bash
+kubectl apply -f Job.yaml
+kubectl apply -f Job-bad.yaml
+kubectl apply -f Job-multiple.yaml
+kubectl get jobs
+```
+
+Check the output after the Jobs finish:
+
+```bash
+kubectl logs job/solar-calculation-job
+kubectl logs job/solar-invalid-job
+```
+
+The invalid Job should fail because its panel power exceeds the allowed limit.
+
+Run the CronJob:
+
+```bash
+kubectl apply -f CronJob.yaml
+kubectl create job solar-manual --from=cronjob/solar-scheduled-calculation
+kubectl wait --for=condition=complete job/solar-manual --timeout=90s
+kubectl logs job/solar-manual
+```
+
+For resource monitoring in Minikube:
+
+```bash
+minikube addons enable metrics-server
+kubectl top nodes
+kubectl top pods
+```
+
+If local certificate errors occur:
+
+```bash
+kubectl patch deployment metrics-server -n kube-system --patch-file metrics-patch.json
+```
+
+This patch disables kubelet certificate verification for local development.
+
+Clean up:
+
+```bash
+kubectl delete -f Job.yaml -f Job-bad.yaml -f Job-multiple.yaml -f CronJob.yaml
+kubectl delete job solar-manual
+```
+
+## Level 4 - Website
+
+Build the image and start the Python server:
+
+```bash
+docker build -t solar:1.0 .
+python server.py
+```
+
+Open http://localhost:8000.
+
+The website displays the main calculation results. Positive results are shown in green, financial losses in red and break-even results in yellow.
+
+Keep the server running and test the website in another terminal:
+
+```bash
+bash ./test-web.sh
+```
+
+## Level 5 - Monitoring
+
+Start the server so Prometheus can access it:
+
+```bash
+HOST=0.0.0.0 python server.py
+```
+
+In another terminal:
+
+```bash
+docker compose up -d
+```
+
+| Service | Address |
+|---|---|
+| Website | http://localhost:8000 |
+| Metrics | http://localhost:8000/metrics |
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3000/d/solar-monitoring |
+
+Prometheus collects metrics every five seconds. Grafana displays website status, successful and failed calculations, and calculation time.
+
+The alert rules detect website downtime, frequent errors and slow calculations.
+
+Run monitoring tests:
+
+```bash
+bash ./test-monitoring.sh
+```
+
+Stop the monitoring services:
+
+```bash
+docker compose down
+```
+
+## Level 6 - GitHub Actions
+
+| Workflow | Purpose |
+|---|---|
+| ci.yml | Lint, C tests, Docker tests, Kubernetes tests and image publishing |
+| ci-website.yml | Website integration tests |
+| ci-monitoring.yml | Monitoring configuration and integration tests |
+
+The tested Docker image is published to `ghcr.io/airess57/solar-project`.
+
+[View GitHub Actions results](https://github.com/Airess57/Solar-project/actions)
+
+## Testing
+
+| Test | Cases |
+|---|---:|
+| C unit tests | 20 |
+| Docker tests | 12 |
+| Website tests | 8 |
+| Monitoring tests | 10 |
+| Total | 50 |
+
+Kubernetes Jobs are tested separately.
+
+## Limitations
+
+The calculations are based on user inputs, not live weather or electricity prices. The financial results are estimates.
+
+## Author
+
+Amin Rustemov
+
+Constructor University - Computer Science
