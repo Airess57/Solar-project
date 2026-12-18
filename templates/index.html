@@ -1,329 +1,680 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Solar Energy Analyzer</title>
-<style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #101827;
-  color: #f1f5f9;
-}
-main { max-width: 1000px; margin: 40px auto; padding: 20px; }
-h1 { font-size: 32px; }
-.subtitle { color: #94a3b8; }
-form, .results {
-  background: #1e293b;
-  padding: 24px;
-  border-radius: 14px;
-  margin-top: 24px;
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-}
-label { display: block; color: #cbd5e1; font-size: 14px; }
-input {
-  width: 100%;
-  margin-top: 8px;
-  padding: 12px;
-  border-radius: 7px;
-  border: 1px solid #475569;
-  background: #0f172a;
-  color: white;
-}
-button {
-  margin-top: 22px;
-  padding: 14px 24px;
-  border: 0;
-  border-radius: 8px;
-  background: #22c55e;
-  color: #052e16;
-  font-weight: bold;
-  cursor: pointer;
-}
-button:disabled { opacity: .6; cursor: wait; }
-.results { display: none; }
-.result-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
-}
-.metric {
-  background: #0f172a;
-  padding: 16px;
-  border-radius: 9px;
-}
-.metric span { color: #94a3b8; font-size: 13px; }
-.metric h3 { margin-bottom: 0; overflow-wrap: anywhere; }
-#error { color: #f87171; margin-top: 15px; }
 
-/* Refined dashboard styling */
+<style>
+* {
+    box-sizing: border-box;
+}
+
 body {
-  background: #0b1120;
-  color: #e5eaf2;
-  line-height: 1.6;
+    margin: 0;
+    background: #f3f5f2;
+    color: #202823;
+    font: 16px Arial, sans-serif;
 }
 
 main {
-  max-width: 1080px;
-  margin: 55px auto;
-  padding: 24px;
+    max-width: 1160px;
+    margin: 36px auto;
+    padding: 0 24px;
+}
+
+header {
+    margin-bottom: 30px;
 }
 
 h1 {
-  font-size: clamp(28px, 4vw, 38px);
-  letter-spacing: -1px;
-  margin-bottom: 5px;
+    margin: 0 0 8px;
+    font-size: 32px;
 }
 
-.subtitle {
-  font-size: 15px;
-  margin-top: 0;
-  line-height: 1.7;
+header p, .muted {
+    color: #59645d;
 }
 
-form, .results {
-  background: #151f30;
-  border: 1px solid #263449;
-  border-radius: 16px;
-  padding: 28px;
-  box-shadow: 0 12px 35px rgba(0,0,0,.12);
+header p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.panel {
+    background: white;
+    border: 1px solid #d5dad5;
+    border-radius: 8px;
+    padding: 24px;
+    min-width: 0;
 }
 
 h2 {
-  font-size: 19px;
-  margin: 8px 0 20px;
-  letter-spacing: -.3px;
+    color: #24583f;
+    margin: 0 0 18px;
+    font-size: 23px;
 }
 
-.fields { gap: 20px; }
+h3 {
+    color: #24583f;
+    font-size: 20px;
+    margin: 0 0 16px;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
 
 label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #b8c5d6;
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
 }
 
 input {
-  border: 1px solid #34445b;
-  border-radius: 9px;
-  padding: 13px;
-  font-size: 14px;
-  transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+    padding: 10px 12px;
+    margin-top: 6px;
+    border: 1px solid #b8c2bb;
+    border-radius: 5px;
+    background: white;
+    color: inherit;
+    font: inherit;
 }
 
 input:focus {
-  outline: none;
-  border-color: #34b879;
-  box-shadow: 0 0 0 3px rgba(52,184,121,.12);
+    outline: 2px solid #37775a;
+    outline-offset: 1px;
+}
+
+.section {
+    border-top: 1px solid #e0e5e0;
+    margin-top: 24px;
+    padding-top: 20px;
+}
+
+details {
+    border-top: 1px solid #e0e5e0;
+    margin-top: 20px;
+    padding-top: 16px;
+}
+
+summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #24583f;
+}
+
+details .fields, details dl {
+    margin-top: 16px;
 }
 
 button {
-  background: #35b779;
-  color: #071b12;
-  border-radius: 9px;
-  padding: 14px 22px;
-  font-size: 14px;
-  transition: background .2s, transform .2s;
+    width: 100%;
+    margin-top: 24px;
+    padding: 13px;
+    font: bold 16px Arial, sans-serif;
+    border: 0;
+    border-radius: 5px;
+    background: #286044;
+    color: white;
+    cursor: pointer;
 }
 
 button:hover {
-  background: #4bd18f;
-  transform: translateY(-1px);
+    background: #1c4933;
 }
 
-.results { margin-bottom: 50px; }
+button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+#error {
+    color: #a12626;
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 0;
+}
+
+#error:empty {
+    display: none;
+}
+
+.result-period {
+    color: #59645d;
+    margin: -8px 0 18px;
+    font-size: 14px;
+}
+
+.status {
+    padding: 14px;
+    border: 1px solid;
+    border-radius: 5px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+}
+
+.status strong {
+    display: block;
+    margin-bottom: 3px;
+}
+
+.status.positive {
+    color: #21573b;
+    background: #ebf5ed;
+    border-color: #b7d8bd;
+}
+
+.status.loss {
+    color: #982c2c;
+    background: #fff0ef;
+    border-color: #e6b9b6;
+}
+
+.status.no_payback {
+    color: #80540b;
+    background: #fff5df;
+    border-color: #e9d095;
+}
 
 .metric {
-  border: 1px solid #263449;
-  border-radius: 11px;
-  padding: 20px;
+    border-bottom: 1px solid #e0e5e0;
+    padding: 15px 0;
 }
 
-.metric h3 {
-  font-size: 23px;
-  color: #f1f5f9;
-  margin-top: 10px;
+.metric span {
+    display: block;
+    color: #59645d;
+    font-size: 14px;
 }
 
-.metric span { line-height: 1.5; }
-
-.financial-alert {
-  padding: 17px 19px;
-  border-radius: 10px;
-  margin: 18px 0 22px;
-  border: 1px solid;
-  font-size: 14px;
+.metric strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 29px;
+    overflow-wrap: anywhere;
 }
 
-.financial-alert.positive {
-  background: rgba(34,197,94,.08);
-  border-color: rgba(34,197,94,.35);
-  color: #86efac;
+dl {
+    margin: 18px 0 0;
 }
 
-.financial-alert.loss,
-.financial-alert.no_payback {
-  background: rgba(248,113,113,.08);
-  border-color: rgba(248,113,113,.35);
-  color: #fca5a5;
+dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid #e0e5e0;
+    font-size: 14px;
 }
 
-@media(max-width:600px) {
-  main { margin: 20px auto; padding: 14px; }
-  form, .results { padding: 18px; }
-  button { width: 100%; }
+dt {
+    color: #59645d;
 }
 
+dd {
+    margin: 0;
+    text-align: right;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.negative {
+    color: #a12626;
+}
+
+.positive-value {
+    color: #24583f;
+}
+
+.note {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #59645d;
+    margin-bottom: 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 800px) {
+    main {
+        margin: 24px auto;
+        padding: 0 16px;
+    }
+
+    .layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 420px) {
+    .panel {
+        padding: 17px;
+    }
+
+    .fields {
+        grid-template-columns: 1fr;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+}
 </style>
 </head>
+
 <body>
 <main>
-  <h1>☀️ Solar Energy Analyzer</h1>
-  <p class="subtitle">Calculate solar production, energy savings and investment payback.</p>
 
-  <form id="solarForm">
-    <h2>System configuration</h2>
-    <div class="fields">
-      <label>Panel count
-        <input name="panel_count" type="number" value="12" min="1" required>
-      </label>
-      <label>Panel power (W)
-        <input name="panel_power_w" type="number" value="400" step="any" required>
-      </label>
-      <label>Peak sun hours
-        <input name="peak_sun_hours" type="number" value="4.5" step="any" required>
-      </label>
-      <label>Performance ratio (%)
-        <input name="performance_ratio_pct" type="number" value="85" step="any" required>
-      </label>
-      <label>Daily household demand (kWh)
-        <input name="daily_household_demand_kwh" type="number" value="15" step="any" required>
-      </label>
-      <label>Self consumption (%)
-        <input name="self_consumption_pct" type="number" value="70" step="any" required>
-      </label>
-    </div>
+<header>
+    <h1>Solar Energy Analyzer</h1>
+    <p>Estimate your solar energy production, savings and payback period.</p>
+</header>
 
-    <h2>Financial configuration</h2>
-    <div class="fields">
-      <label>Electricity price (€ / kWh)
-        <input name="electricity_price" type="number" value="0.30" step="any" required>
-      </label>
-      <label>Export tariff (€ / kWh)
-        <input name="export_tariff" type="number" value="0" step="any" required>
-      </label>
-      <label>Installation cost (€)
-        <input name="installation_cost" type="number" value="8000" step="any" required>
-      </label>
-      <label>Subsidy (€)
-        <input name="subsidy" type="number" value="0" step="any" required>
-      </label>
-      <label>Annual maintenance (€)
-        <input name="annual_maintenance" type="number" value="50" step="any" required>
-      </label>
-      <label>Analysis years
-        <input name="analysis_years" type="number" value="20" min="1" max="50" required>
-      </label>
-      <label>Annual degradation (%)
-        <input name="annual_degradation_pct" type="number" value="0.5" step="any" required>
-      </label>
-      <label>Annual electricity price increase (%)
-        <input name="annual_price_increase_pct" type="number" value="2" step="any" required>
-      </label>
-    </div>
+<div class="layout">
 
-    <button id="calculateButton" type="submit">Calculate Solar Potential</button>
-    <p id="error"></p>
-  </form>
+    <form class="panel" id="solarForm">
 
-  <section class="results" id="results">
-    <h2>Investment overview</h2>
-    <div id="financialAlert" class="financial-alert"></div>
-    <div class="result-grid" id="resultGrid"></div>
-</section>
+        <h2>System details</h2>
+
+        <div class="fields">
+
+            <label>Number of panels
+                <input name="panel_count" type="number"
+                    value="12" min="1" max="1000000" required>
+            </label>
+
+            <label>Panel power (W)
+                <input name="panel_power_w" type="number"
+                    value="400" min="0.000001" max="5000"
+                    step="any" required>
+            </label>
+
+            <label>Peak sun hours / day
+                <input name="peak_sun_hours" type="number"
+                    value="4.5" min="0" max="24" step="any" required>
+            </label>
+
+            <label>Performance (%)
+                <input name="performance_ratio_pct" type="number"
+                    value="85" min="0" max="100" step="any" required>
+            </label>
+
+            <label>Daily electricity use (kWh)
+                <input name="daily_household_demand_kwh" type="number"
+                    value="15" min="0" max="100000" step="any" required>
+            </label>
+
+            <label>Self-consumption (%)
+                <input name="self_consumption_pct" type="number"
+                    value="70" min="0" max="100" step="any" required>
+            </label>
+            <label style="grid-column: 1 / -1;">
+    Analysis period (years)
+    <input name="analysis_years" type="number"
+        value="20" min="1" max="50" required>
+</label>
+
+        </div>
+
+        <div class="section">
+
+            <h3>Cost details</h3>
+
+            <div class="fields">
+
+                <label>Electricity price (€/kWh)
+                    <input name="electricity_price" type="number"
+                        value="0.30" min="0" max="1000" step="any" required>
+                </label>
+
+                <label>Installation cost (€)
+                    <input name="installation_cost" type="number"
+                        value="8000" min="0" max="1000000000"
+                        step="any" required>
+                </label>
+
+            </div>
+
+        </div>
+
+        <details id="advanced">
+
+            <summary>Advanced settings</summary>
+
+            <div class="fields">
+
+                <label>Export tariff (€/kWh)
+                    <input name="export_tariff" type="number"
+                        value="0" min="0" max="1000" step="any" required>
+                </label>
+
+                <label>Subsidy (€)
+                    <input name="subsidy" type="number"
+                        value="0" min="0" step="any" required>
+                </label>
+
+                <label>Annual maintenance (€)
+                    <input name="annual_maintenance" type="number"
+                        value="50" min="0" max="1000000000"
+                        step="any" required>
+                </label>
+
+                <label>Annual degradation (%)
+                    <input name="annual_degradation_pct" type="number"
+                        value="0.5" min="0" max="100" step="any" required>
+                </label>
+
+                <label>Annual price increase (%)
+                    <input name="annual_price_increase_pct" type="number"
+                        value="2" min="0" max="100" step="any" required>
+                </label>
+
+            </div>
+
+        </details>
+
+        <button id="calculateButton" type="submit">Calculate</button>
+        <p id="error" role="alert"></p>
+
+    </form>
+
+    <section class="panel" aria-live="polite">
+
+        <h2>Your estimate</h2>
+
+        <p id="placeholder" class="muted">
+            Enter your system details and select Calculate to see your results.
+        </p>
+
+        <div id="results" hidden>
+
+            <p class="result-period" id="period"></p>
+
+            <div id="financialAlert" class="status">
+                <strong id="statusTitle"></strong>
+                <span id="statusMessage"></span>
+            </div>
+
+            <div class="metric">
+                <span>Estimated annual production</span>
+                <strong id="annual"></strong>
+            </div>
+
+            <div class="metric">
+                <span>First-year net benefit</span>
+                <strong id="benefit"></strong>
+            </div>
+
+            <div class="metric">
+                <span>Estimated payback</span>
+                <strong id="payback"></strong>
+            </div>
+
+            <dl>
+                <div>
+                    <dt>Installed capacity</dt>
+                    <dd id="capacity"></dd>
+                </div>
+
+                <div>
+                    <dt>Energy coverage (year 1)</dt>
+                    <dd id="coverage"></dd>
+                </div>
+
+                <div>
+                    <dt id="netLabel">Net result</dt>
+                    <dd id="net"></dd>
+                </div>
+            </dl>
+
+            <details>
+                <summary>More results</summary>
+
+                <dl>
+                    <div>
+                        <dt>Daily production</dt>
+                        <dd id="daily"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Annual household demand</dt>
+                        <dd id="demand"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Solar energy used (year 1)</dt>
+                        <dd id="used"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Surplus (year 1)</dt>
+                        <dd id="surplus"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Grid import (year 1)</dt>
+                        <dd id="grid"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Electricity savings (year 1)</dt>
+                        <dd id="savings"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Export revenue (year 1)</dt>
+                        <dd id="revenue"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Maintenance (year 1)</dt>
+                        <dd id="maintenance"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Initial net investment</dt>
+                        <dd id="investment"></dd>
+                    </div>
+                </dl>
+            </details>
+
+            <p class="note">
+                Estimates depend on the values you enter.
+            </p>
+
+        </div>
+
+    </section>
+
+</div>
 </main>
 
 <script>
+
 const form = document.getElementById("solarForm");
 const button = document.getElementById("calculateButton");
+const results = document.getElementById("results");
+const placeholder = document.getElementById("placeholder");
 
-const labels = {
-  installed_capacity_kwp: "Installed capacity (kWp)",
-  daily_production_kwh: "Daily production (kWh)",
-  annual_production_kwh: "Annual production (kWh)",
-  year1_energy_coverage_pct: "Energy coverage (%)",
-  year1_electricity_savings_eur: "Electricity savings (€)",
-  year1_net_benefit_eur: "First-year net benefit (€)",
-  initial_net_investment_eur: "Net investment (€)",
-  payback_years: "Payback period (years)",
-  cumulative_net_result_eur: "Cumulative net result (€)"
-};
+function show(id, value) {
+    document.getElementById(id).textContent = value;
+}
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  document.getElementById("error").textContent = "";
-  button.disabled = true;
-  button.textContent = "Calculating...";
-
-  try {
-    const data = Object.fromEntries(new FormData(form));
-    for (const key in data) data[key] = Number(data[key]);
-
-    const response = await fetch("/api/calculate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
+function number(value, digits = 1) {
+    return Number(value).toLocaleString("en-GB", {
+        maximumFractionDigits: digits
     });
+}
 
-    const result = await response.json();
+function money(value) {
+    return Number(value).toLocaleString("en-GB", {
+        style: "currency",
+        currency: "EUR",
+        maximumFractionDigits: 2
+    });
+}
 
-    if (!response.ok || !result.ok) {
-      throw new Error(result.error || "Calculation failed.");
+function showMoney(id, value) {
+    show(id, money(value));
+
+    document.getElementById(id).className =
+        value < 0 ? "negative" : "positive-value";
+}
+
+function showResults(r) {
+
+    show("period",
+        "For a " + r.analysis_period_years + "-year analysis period");
+
+    const alert = document.getElementById("financialAlert");
+
+    let status = "positive";
+    let title = "Projected positive return";
+
+    if (r.cumulative_net_result_eur < 0 ||
+        r.financial_status === "loss") {
+
+        status = "loss";
+        title = "Projected financial loss";
+
+    } else if (!r.payback_reached) {
+
+        status = "no_payback";
+        title = "Payback not reached";
+
+    } else if (r.cumulative_net_result_eur === 0) {
+
+        status = "no_payback";
+        title = "Projected break-even";
     }
 
-    const grid = document.getElementById("resultGrid");
-    grid.innerHTML = "";
-    const alertBox = document.getElementById("financialAlert");
+    alert.className = "status " + status;
 
-alertBox.className = "financial-alert " + result.financial_status;
-alertBox.textContent = result.financial_warning;
+    show("statusTitle", title);
+    show("statusMessage", r.financial_warning);
 
-    for (const [key, label] of Object.entries(labels)) {
-      const value = result[key];
-      const display = value === null
-        ? "Not reached"
-        : Number(value).toFixed(2);
+    show("annual",
+        number(r.annual_production_kwh, 0) + " kWh");
 
-      const card = document.createElement("div");
-      card.className = "metric";
+    showMoney("benefit", r.year1_net_benefit_eur);
 
-      const title = document.createElement("span");
-      title.textContent = label;
+    show("payback",
+        r.payback_reached && r.payback_years !== null
+        ? number(r.payback_years, 2) + " years"
+        : "Not reached");
 
-      const number = document.createElement("h3");
-      number.textContent = display;
+    show("capacity",
+        number(r.installed_capacity_kwp, 2) + " kWp");
 
-      card.append(title, number);
-      grid.appendChild(card);
+    show("coverage",
+        number(r.year1_energy_coverage_pct) + "%");
+
+    show("netLabel",
+        "Net result after " + r.analysis_period_years + " years");
+
+    showMoney("net", r.cumulative_net_result_eur);
+
+    show("daily",
+        number(r.daily_production_kwh, 2) + " kWh");
+
+    show("demand",
+        number(r.annual_household_demand_kwh) + " kWh");
+
+    show("used",
+        number(r.year1_solar_used_kwh) + " kWh");
+
+    show("surplus",
+        number(r.year1_surplus_kwh) + " kWh");
+
+    show("grid",
+        number(r.year1_grid_import_kwh) + " kWh");
+
+    show("savings",
+        money(r.year1_electricity_savings_eur));
+
+    show("revenue",
+        money(r.year1_export_revenue_eur));
+
+    show("maintenance",
+        money(r.year1_maintenance_cost_eur));
+
+    show("investment",
+        money(r.initial_net_investment_eur));
+
+    placeholder.hidden = true;
+    results.hidden = false;
+}
+
+form.addEventListener("invalid", function(event) {
+    if (event.target.closest("#advanced")) {
+        document.getElementById("advanced").open = true;
     }
+}, true);
 
-    document.getElementById("results").style.display = "block";
+form.addEventListener("submit", async function(event) {
 
-  } catch (error) {
-    document.getElementById("error").textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Calculate Solar Potential";
-  }
+    event.preventDefault();
+
+    show("error", "");
+
+    results.hidden = true;
+    placeholder.hidden = false;
+
+    show("placeholder", "Calculating...");
+
+    button.disabled = true;
+    button.textContent = "Calculating...";
+
+    try {
+        const data = Object.fromEntries(new FormData(form));
+
+        for (const key in data) {
+            data[key] = Number(data[key]);
+        }
+
+        const response = await fetch("/api/calculate", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok) {
+            throw new Error(result.error || "Calculation failed.");
+        }
+
+        showResults(result);
+
+    } catch (error) {
+
+        show("error", error.message);
+        show("placeholder", "Check your inputs and try again.");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Calculate";
+    }
 });
+
 </script>
+
 </body>
 </html>
