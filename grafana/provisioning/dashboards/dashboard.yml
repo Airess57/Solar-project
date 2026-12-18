@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: Solar Monitoring
+    type: file
+    folder: Solar Project
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards

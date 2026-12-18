@@ -1,0 +1,72 @@
+name: CI Monitoring
+
+on:
+  push:
+    branches: [main, broken]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Compose and Prometheus configuration
+        run: |
+          docker compose config -q
+          docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+
+  monitoring-test:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build calculator image
+        run: docker build -t solar:1.0 .
+
+      - name: Start monitoring and run integration tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST=0.0.0.0 python3 -u server.py > server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..10}; do
+            if curl -fs http://127.0.0.1:8000/metrics > /dev/null; then
+              break
+            fi
+            if [[ "$attempt" == 10 ]]; then
+              cat server.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          docker compose up -d
+          bash ./test-monitoring.sh 2>&1 | tee test-monitoring-results.txt
+
+      - name: Collect monitoring service logs
+        if: always()
+        run: docker compose logs > monitoring-services.log
+
+      - name: Upload monitoring results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-test-results
+          path: |
+            test-monitoring-results.txt
+            monitoring-services.log
+            server.log
+
+      - name: Stop monitoring services
+        if: always()
+        run: docker compose down

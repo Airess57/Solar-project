@@ -1,0 +1,26 @@
+groups:
+  - name: solar-alerts
+    rules:
+      - alert: SolarWebsiteDown
+        expr: up{job="solar-website"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Solar website is down"
+
+      - alert: SolarManyErrors
+        expr: rate(solar_calculations_total{result="error"}[1m]) > 0.2
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Too many solar calculations are failing"
+
+      - alert: SolarSlowCalculation
+        expr: rate(solar_calculation_seconds_sum[1m]) / rate(solar_calculation_seconds_count[1m]) > 1
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Average solar calculation time exceeds one second"

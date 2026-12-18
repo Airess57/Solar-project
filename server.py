@@ -1,10 +1,16 @@
-
 import json
+import os
 import subprocess
+import time
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+HOST = os.environ.get("HOST", "127.0.0.1")
+
+stats = {"ok": 0, "error": 0, "seconds": 0.0}
+stats_lock = Lock()
 
 FIELDS = [
     "panel_count",
@@ -27,6 +33,13 @@ FIELDS = [
 class SolarHandler(BaseHTTPRequestHandler):
 
     def send_json(self, status, data):
+        elapsed = time.perf_counter() - self.calculation_start
+        result = "ok" if status == 200 and data.get("ok") is True else "error"
+
+        with stats_lock:
+            stats[result] += 1
+            stats["seconds"] += elapsed
+
         body = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -35,7 +48,37 @@ class SolarHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def show_metrics(self):
+        with stats_lock:
+            ok = stats["ok"]
+            error = stats["error"]
+            seconds = stats["seconds"]
+
+        body = (
+            "# HELP solar_calculations_total Number of calculation requests.\n"
+            "# TYPE solar_calculations_total counter\n"
+            f'solar_calculations_total{{result="ok"}} {ok}\n'
+            f'solar_calculations_total{{result="error"}} {error}\n'
+            "# HELP solar_calculation_seconds Calculation request duration.\n"
+            "# TYPE solar_calculation_seconds summary\n"
+            f"solar_calculation_seconds_sum {seconds:.6f}\n"
+            f"solar_calculation_seconds_count {ok + error}\n"
+        ).encode("utf-8")
+
+        self.send_response(200)
+        self.send_header(
+            "Content-Type",
+            "text/plain; version=0.0.4; charset=utf-8"
+        )
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if self.path == "/metrics":
+            self.show_metrics()
+            return
+
         if self.path not in ("/", "/index.html"):
             self.send_error(404)
             return
@@ -51,6 +94,8 @@ class SolarHandler(BaseHTTPRequestHandler):
         if self.path != "/api/calculate":
             self.send_error(404)
             return
+
+        self.calculation_start = time.perf_counter()
 
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -123,6 +168,6 @@ class SolarHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", 8000), SolarHandler)
+    server = ThreadingHTTPServer((HOST, 8000), SolarHandler)
     print("Solar server running at http://127.0.0.1:8000")
     server.serve_forever()
